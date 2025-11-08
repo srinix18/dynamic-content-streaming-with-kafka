@@ -7,11 +7,13 @@ This module runs as a separate thread that:
 2. Accepts messages to be published to existing topics
 3. Adds topics to database as 'pending'
 4. Enqueues messages for the publisher thread
+5. Accepts file input (CSV, JSON, TXT) for batch message publishing
 """
 
 import sys
 import os
 import json
+import csv
 from threading import Thread, Event
 from queue import Queue
 
@@ -42,12 +44,18 @@ class InputListener(Thread):
         print("         PRODUCER INPUT LISTENER")
         print("="*60)
         print("Commands:")
-        print("  1. create <topic_name>        - Create a new topic")
+        print("  1. create <topic_name>         - Create a new topic")
         print("  2. send <topic_name> <message> - Send message to topic")
-        print("  3. list                        - List all topics")
-        print("  4. active                      - List active topics")
-        print("  5. help                        - Show this menu")
-        print("  6. quit                        - Exit")
+        print("  3. load <filepath>             - Load messages from file")
+        print("  4. list                        - List all topics")
+        print("  5. active                      - List active topics")
+        print("  6. help                        - Show this menu")
+        print("  7. quit                        - Exit")
+        print("="*60)
+        print("\nFile Formats Supported:")
+        print("  CSV:  topic,message")
+        print("  JSON: [{\"topic\": \"name\", \"message\": \"text\"}, ...]")
+        print("  TXT:  topic|message (one per line)")
         print("="*60)
     
     def handle_create_topic(self, args):
@@ -149,6 +157,214 @@ class InputListener(Thread):
         for i, topic in enumerate(active_topics, 1):
             print(f"  {i}. {topic['name']}")
     
+    def load_from_csv(self, filepath):
+        """
+        Load messages from CSV file.
+        
+        Format: topic,message
+        
+        Args:
+            filepath (str): Path to CSV file
+            
+        Returns:
+            int: Number of messages loaded
+        """
+        try:
+            count = 0
+            with open(filepath, 'r', encoding='utf-8') as f:
+                reader = csv.DictReader(f)
+                
+                # Check if required columns exist
+                if 'topic' not in reader.fieldnames or 'message' not in reader.fieldnames:
+                    print("❌ CSV must have 'topic' and 'message' columns")
+                    return 0
+                
+                for row in reader:
+                    topic = row.get('topic', '').strip()
+                    message = row.get('message', '').strip()
+                    
+                    if topic and message:
+                        # Check if topic is active
+                        active_topics = get_topics_by_status('active')
+                        if topic not in [t['name'] for t in active_topics]:
+                            print(f"⚠️  Skipping '{topic}': not active")
+                            continue
+                        
+                        # Enqueue message
+                        message_data = {
+                            'topic': topic,
+                            'message': message
+                        }
+                        self.message_queue.put(message_data)
+                        count += 1
+                    else:
+                        print(f"⚠️  Skipping row with empty topic or message")
+            
+            return count
+            
+        except FileNotFoundError:
+            print(f"❌ File not found: {filepath}")
+            return 0
+        except Exception as e:
+            print(f"❌ Error loading CSV: {e}")
+            return 0
+    
+    def load_from_json(self, filepath):
+        """
+        Load messages from JSON file.
+        
+        Format: [{"topic": "name", "message": "text"}, ...]
+        
+        Args:
+            filepath (str): Path to JSON file
+            
+        Returns:
+            int: Number of messages loaded
+        """
+        try:
+            count = 0
+            with open(filepath, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                
+                if not isinstance(data, list):
+                    print("❌ JSON must be an array of objects")
+                    return 0
+                
+                for item in data:
+                    if not isinstance(item, dict):
+                        print(f"⚠️  Skipping non-object item: {item}")
+                        continue
+                    
+                    topic = item.get('topic', '').strip()
+                    message = item.get('message', '').strip()
+                    
+                    if topic and message:
+                        # Check if topic is active
+                        active_topics = get_topics_by_status('active')
+                        if topic not in [t['name'] for t in active_topics]:
+                            print(f"⚠️  Skipping '{topic}': not active")
+                            continue
+                        
+                        # Enqueue message
+                        message_data = {
+                            'topic': topic,
+                            'message': message
+                        }
+                        self.message_queue.put(message_data)
+                        count += 1
+                    else:
+                        print(f"⚠️  Skipping item with empty topic or message")
+            
+            return count
+            
+        except FileNotFoundError:
+            print(f"❌ File not found: {filepath}")
+            return 0
+        except json.JSONDecodeError as e:
+            print(f"❌ Invalid JSON: {e}")
+            return 0
+        except Exception as e:
+            print(f"❌ Error loading JSON: {e}")
+            return 0
+    
+    def load_from_txt(self, filepath):
+        """
+        Load messages from TXT file.
+        
+        Format: topic|message (one per line)
+        
+        Args:
+            filepath (str): Path to TXT file
+            
+        Returns:
+            int: Number of messages loaded
+        """
+        try:
+            count = 0
+            with open(filepath, 'r', encoding='utf-8') as f:
+                for line_num, line in enumerate(f, 1):
+                    line = line.strip()
+                    
+                    # Skip empty lines and comments
+                    if not line or line.startswith('#'):
+                        continue
+                    
+                    # Split by pipe
+                    if '|' not in line:
+                        print(f"⚠️  Line {line_num}: No pipe separator, skipping")
+                        continue
+                    
+                    parts = line.split('|', 1)
+                    topic = parts[0].strip()
+                    message = parts[1].strip() if len(parts) > 1 else ''
+                    
+                    if topic and message:
+                        # Check if topic is active
+                        active_topics = get_topics_by_status('active')
+                        if topic not in [t['name'] for t in active_topics]:
+                            print(f"⚠️  Skipping '{topic}': not active")
+                            continue
+                        
+                        # Enqueue message
+                        message_data = {
+                            'topic': topic,
+                            'message': message
+                        }
+                        self.message_queue.put(message_data)
+                        count += 1
+                    else:
+                        print(f"⚠️  Line {line_num}: Empty topic or message, skipping")
+            
+            return count
+            
+        except FileNotFoundError:
+            print(f"❌ File not found: {filepath}")
+            return 0
+        except Exception as e:
+            print(f"❌ Error loading TXT: {e}")
+            return 0
+    
+    def handle_load_file(self, args):
+        """
+        Handle file loading command.
+        
+        Args:
+            args (list): Command arguments
+        """
+        if len(args) < 1:
+            print("❌ Usage: load <filepath>")
+            print("   Supported formats: .csv, .json, .txt")
+            return
+        
+        filepath = ' '.join(args).strip()
+        
+        if not os.path.exists(filepath):
+            print(f"❌ File not found: {filepath}")
+            return
+        
+        # Determine file type by extension
+        ext = os.path.splitext(filepath)[1].lower()
+        
+        print(f"📂 Loading messages from: {filepath}")
+        
+        count = 0
+        if ext == '.csv':
+            count = self.load_from_csv(filepath)
+        elif ext == '.json':
+            count = self.load_from_json(filepath)
+        elif ext == '.txt':
+            count = self.load_from_txt(filepath)
+        else:
+            print(f"❌ Unsupported file format: {ext}")
+            print("   Supported formats: .csv, .json, .txt")
+            return
+        
+        if count > 0:
+            print(f"✓ Loaded {count} message(s) from file")
+            print(f"  Messages queued for publishing...")
+        else:
+            print("⚠️  No messages were loaded from file")
+    
     def process_command(self, command):
         """
         Process a user command.
@@ -170,6 +386,9 @@ class InputListener(Thread):
         
         elif cmd == 'send':
             self.handle_send_message(args)
+        
+        elif cmd == 'load':
+            self.handle_load_file(args)
         
         elif cmd == 'list':
             self.handle_list_topics()

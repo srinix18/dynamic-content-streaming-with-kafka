@@ -4,10 +4,12 @@ Coordinates threads to manage dynamic topic requests and message publishing.
 
 Threads:
 1. Publisher Thread - Publishes messages from queue to Kafka
-2. Input Listener Thread - Receives user commands and messages
+2. Input Listener Thread - Receives user commands and messages (live & file input)
+3. Topic Watcher Thread - Creates/Deletes topics dynamically based on DB status
 
 Note: Topic creation is now handled by the Broker Topic Manager service.
       The producer only creates topic REQUESTS (status='pending').
+      Topic Watcher handles both creation (approved→active) and deletion (inactive→deleted).
       
 Usage:
     python3 producer.py
@@ -15,6 +17,7 @@ Usage:
 Commands (in Input Listener):
     create <topic_name>        - Create new topic request (pending approval)
     send <topic_name> <msg>    - Send message to active topic
+    load <filepath>            - Load messages from file (CSV, JSON, TXT)
     list                       - List all topics
     active                     - List active topics
     help                       - Show help

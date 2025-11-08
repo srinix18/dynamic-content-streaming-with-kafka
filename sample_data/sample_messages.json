@@ -1,0 +1,14 @@
+[
+  {
+    "topic": "news",
+    "message": "JSON format test: This is a news message"
+  },
+  {
+    "topic": "weather",
+    "message": "JSON format test: Temperature is 22°C"
+  },
+  {
+    "topic": "sports",
+    "message": "JSON format test: Match starts at 7 PM"
+  }
+]

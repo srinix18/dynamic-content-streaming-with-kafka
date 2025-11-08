@@ -1,0 +1,11 @@
+# Sample TXT file for Kafka Producer
+# Format: topic|message (one per line)
+# Lines starting with # are ignored
+
+news|TXT format test: Important announcement
+weather|TXT format test: Rain expected tomorrow
+sports|TXT format test: Championship finals this weekend
+
+# You can add comments anywhere
+news|Another news item from TXT file
+weather|TXT format test: Temperature dropping to 15°C
