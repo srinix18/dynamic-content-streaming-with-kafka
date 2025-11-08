@@ -1,4 +1,3 @@
-````markdown
 ```
 ┌──────────────┐
 │ Admin Panel  │ → Approve/Deactivate Topics
@@ -125,5 +124,6 @@ If you want, I can also:
 - Add an example `config.example.json` with redacted secrets and default values.
 - Add a short Quickstart section with commands to run each component locally.
 
+```
 
-````
+```
