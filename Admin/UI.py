@@ -10,7 +10,7 @@ from flask import Flask, render_template_string, jsonify, request
 
 # Add parent directory to path
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
-from admin.db_setup import (
+from Admin.db_setup import (
     get_all_topics,
     get_topics_by_status,
     get_all_subscriptions,
@@ -100,10 +100,18 @@ HTML_TEMPLATE = """
             font-size: 0.8em;
             font-weight: bold;
         }
-        .status-active { background: #28a745; color: white; }
         .status-pending { background: #ffc107; color: #333; }
+        .status-approved { background: #17a2b8; color: white; }
+        .status-active { background: #28a745; color: white; }
+        .status-inactive { background: #fd7e14; color: white; }
         .status-rejected { background: #dc3545; color: white; }
-        .status-deactivated { background: #6c757d; color: white; }
+        .status-deleted { background: #6c757d; color: white; }
+        .empty-message { 
+            color: #6c757d; 
+            font-style: italic; 
+            text-align: center;
+            padding: 20px;
+        }
     </style>
 </head>
 <body>
@@ -114,18 +122,36 @@ HTML_TEMPLATE = """
         </header>
 
         <div class="card">
-            <h2>Pending Topics</h2>
+            <h2>⏳ Pending Topics (Awaiting Approval)</h2>
             <div id="pending-topics"></div>
         </div>
 
         <div class="card">
-            <h2>All Topics</h2>
+            <h2>✅ Approved Topics (Awaiting Broker Creation)</h2>
+            <div id="approved-topics"></div>
+        </div>
+
+        <div class="card">
+            <h2>📋 All Topics</h2>
             <div id="all-topics"></div>
         </div>
 
         <div class="card">
-            <h2>System Statistics</h2>
+            <h2>📊 System Statistics</h2>
             <div id="system-stats"></div>
+        </div>
+        
+        <div class="card">
+            <h2>ℹ️ Workflow Information</h2>
+            <p><strong>Topic Lifecycle:</strong></p>
+            <ul>
+                <li><span class="status-badge status-pending">pending</span> → Producer creates topic request</li>
+                <li><span class="status-badge status-approved">approved</span> → Admin approves (waiting for Broker)</li>
+                <li><span class="status-badge status-active">active</span> → Broker creates in Kafka</li>
+                <li><span class="status-badge status-inactive">inactive</span> → Admin deactivates (waiting for Broker)</li>
+                <li><span class="status-badge status-deleted">deleted</span> → Broker deletes from Kafka</li>
+            </ul>
+            <p><strong>Note:</strong> Broker Topic Manager must be running to create/delete topics in Kafka!</p>
         </div>
     </div>
 
@@ -135,7 +161,7 @@ HTML_TEMPLATE = """
             const topics = await res.json();
             const container = document.getElementById('pending-topics');
             if (topics.length === 0) {
-                container.innerHTML = '<p>No pending topics</p>';
+                container.innerHTML = '<p class="empty-message">No pending topics awaiting approval</p>';
                 return;
             }
             container.innerHTML = topics.map(t => `
@@ -145,8 +171,26 @@ HTML_TEMPLATE = """
                         <small>Created: ${t.created_at}</small>
                     </div>
                     <div>
-                        <button class="btn btn-success" onclick="approve('${t.topic_name}')">Approve</button>
-                        <button class="btn btn-danger" onclick="reject('${t.topic_name}')">Reject</button>
+                        <button class="btn btn-success" onclick="approve('${t.topic_name}')">✓ Approve</button>
+                        <button class="btn btn-danger" onclick="reject('${t.topic_name}')">✗ Reject</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function loadApprovedTopics() {
+            const res = await fetch('/api/topics/approved');
+            const topics = await res.json();
+            const container = document.getElementById('approved-topics');
+            if (topics.length === 0) {
+                container.innerHTML = '<p class="empty-message">No approved topics waiting for Broker</p>';
+                return;
+            }
+            container.innerHTML = topics.map(t => `
+                <div class="topic-item">
+                    <div>
+                        <strong>${t.topic_name}</strong><br>
+                        <small>Approved: ${t.created_at} | <em>Waiting for Broker to create in Kafka...</em></small>
                     </div>
                 </div>
             `).join('');
@@ -156,25 +200,45 @@ HTML_TEMPLATE = """
             const res = await fetch('/api/topics/all');
             const topics = await res.json();
             const container = document.getElementById('all-topics');
-            container.innerHTML = topics.map(t => `
+            if (topics.length === 0) {
+                container.innerHTML = '<p class="empty-message">No topics in system</p>';
+                return;
+            }
+            container.innerHTML = topics.map(t => {
+                let statusIcon = '';
+                switch(t.status) {
+                    case 'pending': statusIcon = '⏳'; break;
+                    case 'approved': statusIcon = '✓'; break;
+                    case 'active': statusIcon = '🟢'; break;
+                    case 'inactive': statusIcon = '🔴'; break;
+                    case 'rejected': statusIcon = '❌'; break;
+                    case 'deleted': statusIcon = '🗑️'; break;
+                }
+                return `
                 <div class="topic-item">
                     <div>
-                        <strong>${t.topic_name}</strong><br>
-                        <small>Status: <span class="status-badge status-${t.status}">${t.status}</span></small>
+                        <strong>${statusIcon} ${t.topic_name}</strong><br>
+                        <small>Status: <span class="status-badge status-${t.status}">${t.status.toUpperCase()}</span> | Created: ${t.created_at}</small>
                     </div>
-                    ${t.status === 'active' ? `<button class="btn btn-warning" onclick="deactivate('${t.topic_name}')">Deactivate</button>` : ''}
+                    ${t.status === 'active' ? `<button class="btn btn-warning" onclick="deactivate('${t.topic_name}')">🔴 Deactivate</button>` : ''}
                 </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
         async function loadStats() {
             const res = await fetch('/api/stats');
             const s = await res.json();
             document.getElementById('system-stats').innerHTML = `
-                <p><b>Total Topics:</b> ${s.total_topics}</p>
-                <p><b>Active Topics:</b> ${s.active_topics}</p>
-                <p><b>Pending Topics:</b> ${s.pending_topics}</p>
-                <p><b>Total Subscriptions:</b> ${s.total_subscriptions}</p>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
+                    <div><b>Total Topics:</b> ${s.total_topics}</div>
+                    <div><b>🟢 Active:</b> ${s.active_topics}</div>
+                    <div><b>⏳ Pending:</b> ${s.pending_topics}</div>
+                    <div><b>✓ Approved:</b> ${s.approved_topics}</div>
+                    <div><b>🔴 Inactive:</b> ${s.inactive_topics}</div>
+                    <div><b>🗑️ Deleted:</b> ${s.deleted_topics}</div>
+                    <div style="grid-column: span 2;"><b>👥 Total Subscriptions:</b> ${s.total_subscriptions}</div>
+                </div>
             `;
         }
 
@@ -199,12 +263,13 @@ HTML_TEMPLATE = """
 
         function refresh() {
             loadPendingTopics();
+            loadApprovedTopics();
             loadAllTopics();
             loadStats();
         }
 
         refresh();
-        setInterval(refresh, 5000);
+        setInterval(refresh, 3000);  // Refresh every 3 seconds to see Broker updates
     </script>
 </body>
 </html>
@@ -239,16 +304,32 @@ def get_pending_topics():
     } for t in topics])
 
 
+@app.route('/api/topics/approved')
+def get_approved_topics():
+    topics = get_topics_by_status('approved')
+    return jsonify([{
+        'topic_name': t['name'],
+        'status': t['status'],
+        'created_at': str(t['created_at'])
+    } for t in topics])
+
+
 @app.route('/api/stats')
 def get_stats():
     all_topics = get_all_topics()
     active_topics = get_topics_by_status('active')
     pending_topics = get_topics_by_status('pending')
+    approved_topics = get_topics_by_status('approved')
+    inactive_topics = get_topics_by_status('inactive')
+    deleted_topics = get_topics_by_status('deleted')
     subs = get_all_subscriptions()
     return jsonify({
         'total_topics': len(all_topics),
         'active_topics': len(active_topics),
         'pending_topics': len(pending_topics),
+        'approved_topics': len(approved_topics),
+        'inactive_topics': len(inactive_topics),
+        'deleted_topics': len(deleted_topics),
         'total_subscriptions': len(subs)
     })
 
@@ -258,8 +339,9 @@ def approve_topic():
     data = request.json
     topic = data.get('topic_name')
     try:
-        update_topic_status(topic, 'active')
-        return jsonify({'success': True, 'message': f'Topic {topic} approved successfully!'})
+        # Update status to 'approved' so Broker Topic Manager can create it in Kafka
+        update_topic_status(topic, 'approved')
+        return jsonify({'success': True, 'message': f'Topic {topic} approved! Broker will create it in Kafka.'})
     except Exception as e:
         return jsonify({'success': False, 'message': str(e)})
 
@@ -280,8 +362,9 @@ def deactivate_topic():
     data = request.json
     topic = data.get('topic_name')
     try:
-        update_topic_status(topic, 'deactivated')
-        return jsonify({'success': True, 'message': f'Topic {topic} deactivated!'})
+        # Update status to 'inactive' so Broker Topic Manager can delete it from Kafka
+        update_topic_status(topic, 'inactive')
+        return jsonify({'success': True, 'message': f'Topic {topic} deactivated! Broker will delete it from Kafka.'})
     except Exception as e:
         return jsonify({'success': False, 'message': str(e)})
 

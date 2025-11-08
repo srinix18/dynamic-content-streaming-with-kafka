@@ -19,7 +19,7 @@ from queue import Queue
 
 # Add parent directory to path
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
-from admin.db_setup import add_topic, get_topics_by_status, get_all_topics
+from Admin.db_setup import add_topic, get_topics_by_status, get_all_topics
 
 class InputListener(Thread):
     """

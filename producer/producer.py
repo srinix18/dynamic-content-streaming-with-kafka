@@ -36,8 +36,7 @@ from kafka.errors import KafkaError
 
 # Add parent directory to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from admin.db_setup import initialize_database
-from kafka_env_setup import verify_kafka_connection
+from Admin.db_setup import initialize_database
 
 # Import local modules
 import topic_watcher as topic_watcher_module
@@ -255,10 +254,6 @@ class ProducerCoordinator:
 def main():
     """Main entry point"""
     try:
-        # Validate Kafka environment before starting
-        print("🔍 Validating Kafka environment...")
-        verify_kafka_connection(validate_admin=True)
-        
         coordinator = ProducerCoordinator()
         coordinator.start()
     except FileNotFoundError as e:

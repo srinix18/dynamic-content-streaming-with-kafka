@@ -15,7 +15,7 @@ from datetime import datetime
 
 # Add parent directory to path to import db_setup
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
-from admin.db_setup import (
+from Admin.db_setup import (
     get_topics_by_status,
     get_all_topics,
     update_topic_status,
@@ -98,7 +98,7 @@ class AdminPanel:
         topics_to_reject = [name.strip() for name in choice.split(',')]
         
         # For rejection, we'll just delete them from the database
-        from admin.db_setup import get_connection
+        from Admin.db_setup import get_connection
         conn = get_connection()
         cursor = conn.cursor()
         

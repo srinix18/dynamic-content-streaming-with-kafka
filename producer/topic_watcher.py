@@ -23,7 +23,7 @@ from kafka.errors import TopicAlreadyExistsError, KafkaError
 
 # Add parent directory to path
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
-from admin.db_setup import get_topics_by_status, update_topic_status
+from Admin.db_setup import get_topics_by_status, update_topic_status
 
 class TopicWatcher(Thread):
     """
@@ -208,11 +208,6 @@ class TopicWatcher(Thread):
 def test_topic_watcher():
     """Test function for topic watcher"""
     import json
-    from kafka_env_setup import verify_kafka_connection
-    
-    # Validate Kafka environment first
-    print("🔍 Validating Kafka environment...")
-    verify_kafka_connection(validate_admin=True)
     
     # Load config
     config_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'config.json')

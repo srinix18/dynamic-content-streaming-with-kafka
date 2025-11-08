@@ -34,14 +34,13 @@ from kafka.errors import KafkaError
 
 # Add parent directory to path
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
-from admin.db_setup import (
+from Admin.db_setup import (
     get_topics_by_status,
     subscribe_user_to_topic,
     unsubscribe_user_from_topic,
     get_user_subscriptions,
     initialize_database
 )
-from kafka_env_setup import verify_kafka_connection
 
 class DynamicConsumer:
     """
@@ -360,10 +359,6 @@ def main():
     
     # Load configuration
     try:
-        # Validate Kafka environment before starting
-        print("🔍 Validating Kafka environment...")
-        verify_kafka_connection(validate_admin=False)
-        
         config_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'config.json')
         with open(config_path, 'r') as f:
             config = json.load(f)

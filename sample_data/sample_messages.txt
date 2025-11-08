@@ -9,3 +9,9 @@ sports|TXT format test: Championship finals this weekend
 # You can add comments anywhere
 news|Another news item from TXT file
 weather|TXT format test: Temperature dropping to 15°C
+round2|Initializing second round of Kafka testing.
+round2|Verifying topic round2 is active and accepting messages.
+round2|Simulating stream data for round 2.
+round2|Message delivery pipeline check.
+round2|Round 2 test complete — topic is working as expected.
+
