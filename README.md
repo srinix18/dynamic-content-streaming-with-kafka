@@ -125,21 +125,5 @@ If you want, I can also:
 - Add an example `config.example.json` with redacted secrets and default values.
 - Add a short Quickstart section with commands to run each component locally.
 
-```
-┌──────────────┐
-│ Admin Panel  │ → Approve/Deactivate Topics
-│  + MySQL DB  │
-└──────┬───────┘
-       │ (pending → approved → active → inactive → deleted)
-       ↓
-┌─────────────┐    ┌──────────┐    ┌────────────┐
-│  Producer   │ →  │  Kafka   │ →  │  Consumer  │
-│ (2 threads) │    │  Broker  │    │ (Dynamic)  │
-└─────────────┘    └────┬─────┘    └────────────┘
-                        │
-                 ┌──────┴──────┐
-                 │Topic Manager│ ← Broker-side service
-                 │(Admin API)  │   Creates/Deletes topics
-                 └─────────────┘
-```
+
 ````
