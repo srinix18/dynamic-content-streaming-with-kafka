@@ -3,9 +3,9 @@ Kafka Broker - Topic Manager Service
 Manages topic lifecycle via Kafka Admin API.
 
 This service runs on the Kafka broker system and:
-1. Monitors database for approved topics → Creates them in Kafka
-2. Monitors database for topics marked for deletion → Deletes them from Kafka
-3. Updates topic status in database (pending → approved → active → inactive/deleted)
+1. Monitors database for approved topics \u2192 Creates them in Kafka
+2. Monitors database for topics marked for deletion \u2192 Deletes them from Kafka
+3. Updates topic status in database (pending \u2192 approved \u2192 active \u2192 inactive/deleted)
 
 This should run alongside the Kafka broker process.
 """
@@ -30,7 +30,7 @@ class BrokerTopicManager:
     Broker-side service that manages Kafka topics via Admin API
     """
     
-    def __init__(self, config, stop_event=None):
+    def _init_(self, config, stop_event=None):
         """
         Initialize the Broker Topic Manager.
         
@@ -44,7 +44,7 @@ class BrokerTopicManager:
         self.poll_interval = config.get('topic_manager_poll_interval', 5)
         self.broker_id = config.get('broker_id', 0)
         
-        print(f"🔧 Broker Topic Manager initialized (Broker ID: {self.broker_id})")
+        print(f"\U0001f527 Broker Topic Manager initialized (Broker ID: {self.broker_id})")
         
     def connect_admin_client(self):
         """Connect to Kafka Admin Client"""
@@ -53,10 +53,10 @@ class BrokerTopicManager:
                 bootstrap_servers=self.config['bootstrap_servers'],
                 client_id=f'broker_topic_manager_{self.broker_id}'
             )
-            print(f"✓ Topic Manager: Connected to Kafka Admin API at {self.config['bootstrap_servers']}")
+            print(f"\u2713 Topic Manager: Connected to Kafka Admin API at {self.config['bootstrap_servers']}")
             return True
         except Exception as e:
-            print(f"✗ Topic Manager: Failed to connect to Kafka Admin API: {e}")
+            print(f"\u2717 Topic Manager: Failed to connect to Kafka Admin API: {e}")
             return False
     
     def create_kafka_topic(self, topic_name):
@@ -78,21 +78,21 @@ class BrokerTopicManager:
             )
             
             self.admin_client.create_topics(new_topics=[topic], validate_only=False)
-            print(f"✓ Topic Manager: Created Kafka topic '{topic_name}'")
-            print(f"  ├─ Partitions: {self.config.get('default_partitions', 3)}")
-            print(f"  └─ Replication Factor: {self.config.get('default_replication_factor', 1)}")
+            print(f"\u2713 Topic Manager: Created Kafka topic '{topic_name}'")
+            print(f"  \u251c\u2500 Partitions: {self.config.get('default_partitions', 3)}")
+            print(f"  \u2514\u2500 Replication Factor: {self.config.get('default_replication_factor', 1)}")
             return True
             
         except TopicAlreadyExistsError:
-            print(f"⚠ Topic Manager: Topic '{topic_name}' already exists in Kafka")
+            print(f"\u26a0 Topic Manager: Topic '{topic_name}' already exists in Kafka")
             return True  # Consider it success since topic exists
             
         except KafkaError as e:
-            print(f"✗ Topic Manager: Kafka error creating topic '{topic_name}': {e}")
+            print(f"\u2717 Topic Manager: Kafka error creating topic '{topic_name}': {e}")
             return False
             
         except Exception as e:
-            print(f"✗ Topic Manager: Unexpected error creating topic '{topic_name}': {e}")
+            print(f"\u2717 Topic Manager: Unexpected error creating topic '{topic_name}': {e}")
             return False
     
     def delete_kafka_topic(self, topic_name):
@@ -107,19 +107,19 @@ class BrokerTopicManager:
         """
         try:
             self.admin_client.delete_topics(topics=[topic_name])
-            print(f"✓ Topic Manager: Deleted Kafka topic '{topic_name}'")
+            print(f"\u2713 Topic Manager: Deleted Kafka topic '{topic_name}'")
             return True
             
         except UnknownTopicOrPartitionError:
-            print(f"⚠ Topic Manager: Topic '{topic_name}' does not exist in Kafka")
+            print(f"\u26a0 Topic Manager: Topic '{topic_name}' does not exist in Kafka")
             return True  # Consider it success since topic is gone
             
         except KafkaError as e:
-            print(f"✗ Topic Manager: Kafka error deleting topic '{topic_name}': {e}")
+            print(f"\u2717 Topic Manager: Kafka error deleting topic '{topic_name}': {e}")
             return False
             
         except Exception as e:
-            print(f"✗ Topic Manager: Unexpected error deleting topic '{topic_name}': {e}")
+            print(f"\u2717 Topic Manager: Unexpected error deleting topic '{topic_name}': {e}")
             return False
     
     def get_kafka_topics(self):
@@ -133,7 +133,7 @@ class BrokerTopicManager:
             topics = self.admin_client.list_topics()
             return set(topics)
         except Exception as e:
-            print(f"✗ Topic Manager: Error listing topics: {e}")
+            print(f"\u2717 Topic Manager: Error listing topics: {e}")
             return set()
     
     def process_approved_topics(self):
@@ -144,24 +144,24 @@ class BrokerTopicManager:
             approved_topics = get_topics_by_status('approved')
             
             if approved_topics:
-                print(f"📋 Topic Manager: Found {len(approved_topics)} approved topic(s) to create")
+                print(f"\U0001f4cb Topic Manager: Found {len(approved_topics)} approved topic(s) to create")
                 
                 for topic in approved_topics:
                     topic_name = topic['name']
-                    print(f"🔨 Topic Manager: Creating '{topic_name}'...")
+                    print(f"\U0001f528 Topic Manager: Creating '{topic_name}'...")
                     
                     # Create topic in Kafka
                     if self.create_kafka_topic(topic_name):
                         # Update status to 'active' in database
                         if update_topic_status(topic_name, 'active'):
-                            print(f"✅ Topic Manager: '{topic_name}' is now ACTIVE")
+                            print(f"\u2705 Topic Manager: '{topic_name}' is now ACTIVE")
                         else:
-                            print(f"✗ Topic Manager: Failed to update status for '{topic_name}'")
+                            print(f"\u2717 Topic Manager: Failed to update status for '{topic_name}'")
                     else:
-                        print(f"✗ Topic Manager: Failed to create '{topic_name}' in Kafka")
+                        print(f"\u2717 Topic Manager: Failed to create '{topic_name}' in Kafka")
                         
         except Exception as e:
-            print(f"✗ Topic Manager: Error processing approved topics: {e}")
+            print(f"\u2717 Topic Manager: Error processing approved topics: {e}")
     
     def process_inactive_topics(self):
         """
@@ -171,24 +171,24 @@ class BrokerTopicManager:
             inactive_topics = get_topics_by_status('inactive')
             
             if inactive_topics:
-                print(f"🗑️  Topic Manager: Found {len(inactive_topics)} inactive topic(s) to delete")
+                print(f"\U0001f5d1\ufe0f  Topic Manager: Found {len(inactive_topics)} inactive topic(s) to delete")
                 
                 for topic in inactive_topics:
                     topic_name = topic['name']
-                    print(f"🔨 Topic Manager: Deleting '{topic_name}'...")
+                    print(f"\U0001f528 Topic Manager: Deleting '{topic_name}'...")
                     
                     # Delete topic from Kafka
                     if self.delete_kafka_topic(topic_name):
                         # Update status to 'deleted' in database
                         if update_topic_status(topic_name, 'deleted'):
-                            print(f"✅ Topic Manager: '{topic_name}' is now DELETED")
+                            print(f"\u2705 Topic Manager: '{topic_name}' is now DELETED")
                         else:
-                            print(f"✗ Topic Manager: Failed to update status for '{topic_name}'")
+                            print(f"\u2717 Topic Manager: Failed to update status for '{topic_name}'")
                     else:
-                        print(f"✗ Topic Manager: Failed to delete '{topic_name}' from Kafka")
+                        print(f"\u2717 Topic Manager: Failed to delete '{topic_name}' from Kafka")
                         
         except Exception as e:
-            print(f"✗ Topic Manager: Error processing inactive topics: {e}")
+            print(f"\u2717 Topic Manager: Error processing inactive topics: {e}")
     
     def sync_orphaned_topics(self):
         """
@@ -214,18 +214,18 @@ class BrokerTopicManager:
             orphaned = kafka_topics - db_topics
             
             if orphaned:
-                print(f"⚠️  Topic Manager: Found {len(orphaned)} orphaned topic(s) in Kafka:")
+                print(f"\u26a0\ufe0f  Topic Manager: Found {len(orphaned)} orphaned topic(s) in Kafka:")
                 for topic in orphaned:
                     print(f"   - {topic}")
                 print("   (These topics exist in Kafka but are not marked as 'active' in DB)")
                 
         except Exception as e:
-            print(f"✗ Topic Manager: Error syncing orphaned topics: {e}")
+            print(f"\u2717 Topic Manager: Error syncing orphaned topics: {e}")
     
     def run_once(self):
         """Execute one cycle of topic management"""
         print(f"\n{'='*70}")
-        print(f"🔄 Topic Manager: Running cycle at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        print(f"\U0001f504 Topic Manager: Running cycle at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
         print(f"{'='*70}")
         
         # Process approved topics (create)
@@ -245,17 +245,17 @@ class BrokerTopicManager:
                 self.run_once()
                 
                 # Wait before next poll
-                print(f"\n⏸️  Waiting {self.poll_interval}s until next check...")
+                print(f"\n\u23f8\ufe0f  Waiting {self.poll_interval}s until next check...")
                 self.stop_event.wait(self.poll_interval)
                 
             except Exception as e:
-                print(f"✗ Topic Manager: Error in main loop: {e}")
+                print(f"\u2717 Topic Manager: Error in main loop: {e}")
                 self.stop_event.wait(self.poll_interval)
     
     def start(self):
         """Start the topic manager service"""
         print("\n" + "="*70)
-        print("🚀 KAFKA BROKER - TOPIC MANAGER SERVICE")
+        print("\U0001f680 KAFKA BROKER - TOPIC MANAGER SERVICE")
         print("="*70)
         print(f"Bootstrap Servers: {self.config['bootstrap_servers']}")
         print(f"Poll Interval: {self.poll_interval}s")
@@ -264,23 +264,23 @@ class BrokerTopicManager:
         
         # Connect to Kafka Admin API
         if not self.connect_admin_client():
-            print("✗ Topic Manager: Cannot start without Kafka connection")
-            print("⚠️  Make sure Kafka broker is running!")
+            print("\u2717 Topic Manager: Cannot start without Kafka connection")
+            print("\u26a0\ufe0f  Make sure Kafka broker is running!")
             return False
         
-        print(f"👀 Topic Manager: Monitoring database for topic lifecycle events...")
-        print(f"   - 'approved' → Create in Kafka → 'active'")
-        print(f"   - 'inactive' → Delete from Kafka → 'deleted'")
+        print(f"\U0001f440 Topic Manager: Monitoring database for topic lifecycle events...")
+        print(f"   - 'approved' \u2192 Create in Kafka \u2192 'active'")
+        print(f"   - 'inactive' \u2192 Delete from Kafka \u2192 'deleted'")
         print("")
         
         try:
             self.run_loop()
         except KeyboardInterrupt:
-            print("\n⏹️  Stopping Topic Manager...")
+            print("\n\u23f9\ufe0f  Stopping Topic Manager...")
         finally:
             if self.admin_client:
                 self.admin_client.close()
-            print("🛑 Topic Manager: Stopped")
+            print("\U0001f6d1 Topic Manager: Stopped")
         
         return True
     
@@ -297,13 +297,13 @@ def load_config(config_path=None):
     try:
         with open(config_path, 'r') as f:
             config = json.load(f)
-        print(f"✓ Loaded configuration from: {config_path}")
+        print(f"\u2713 Loaded configuration from: {config_path}")
         return config
     except FileNotFoundError:
-        print(f"✗ Configuration file not found: {config_path}")
+        print(f"\u2717 Configuration file not found: {config_path}")
         return None
     except json.JSONDecodeError as e:
-        print(f"✗ Invalid JSON in configuration file: {e}")
+        print(f"\u2717 Invalid JSON in configuration file: {e}")
         return None
 
 def main():
@@ -335,13 +335,25 @@ Examples:
         action='store_true',
         help='Run once and exit (do not loop)'
     )
+
+    parser.add_argument(
+        '--list-topics',
+        action='store_true',
+        help='List all topics in the Kafka cluster and exit'
+    )
+
+    parser.add_argument(
+        '--health',
+        action='store_true',
+        help='Run a health check: connectivity + topic/partition summary and exit'
+    )
     
     args = parser.parse_args()
     
     # Load configuration
     config = load_config(args.config)
     if not config:
-        print("✗ Failed to load configuration. Exiting.")
+        print("\u2717 Failed to load configuration. Exiting.")
         return 1
     
     # Initialize database
@@ -351,7 +363,47 @@ Examples:
     # Create topic manager
     stop_event = Event()
     manager = BrokerTopicManager(config, stop_event)
-    
+    # If user asked only to list topics, connect, list and exit
+    if args.list_topics:
+        if not manager.connect_admin_client():
+            print("\u2717 Cannot list topics because Kafka Admin connection failed")
+            return 1
+
+        topics = manager.get_kafka_topics()
+        topics = sorted([t for t in topics if not t.startswith('_')])
+        if not topics:
+            print("\U0001f4cb No topics found in Kafka cluster")
+        else:
+            print("\U0001f4cb Topics in Kafka cluster:")
+            for t in topics:
+                print(f"  - {t}")
+        manager.cleanup()
+        return 0
+
+    # Health check: connectivity + per-topic partition info
+    if args.health:
+        if not manager.connect_admin_client():
+            print("\u2717 HEALTH: Kafka Admin connection FAILED")
+            return 1
+
+        print("\u2713 HEALTH: Connected to Kafka Admin API")
+        topics = manager.get_kafka_topics()
+        topics = sorted([t for t in topics if not t.startswith('_')])
+        print(f"\u2713 HEALTH: Topic count (excluding internal): {len(topics)}")
+
+        try:
+            # Use a temporary consumer to fetch partition info
+            from kafka import KafkaConsumer
+            consumer = KafkaConsumer(bootstrap_servers=config['bootstrap_servers'])
+            for t in topics:
+                parts = consumer.partitions_for_topic(t) or set()
+                print(f"  - {t}: partitions={len(parts)}")
+            consumer.close()
+        except Exception as e:
+            print(f"\u26a0 HEALTH: Could not fetch partition info: {e}")
+
+        manager.cleanup()
+        return 0
     try:
         if args.once:
             # Run once and exit
@@ -364,12 +416,12 @@ Examples:
             manager.start()
             return 0
     except KeyboardInterrupt:
-        print("\n⏹️  Interrupted by user")
+        print("\n\u23f9\ufe0f  Interrupted by user")
         stop_event.set()
         manager.cleanup()
         return 0
     except Exception as e:
-        print(f"✗ Fatal error: {e}")
+        print(f"\u2717 Fatal error: {e}")
         import traceback
         traceback.print_exc()
         return 1
