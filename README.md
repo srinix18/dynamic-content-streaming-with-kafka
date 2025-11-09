@@ -119,11 +119,3 @@ Node 4 – Admin & Database (MySQL / SQLite)
 - `producer/` — producer threads: publisher, input listener, topic watcher
 - `Broker/` — broker helpers: topic manager and e2e check
 
-If you want, I can also:
-
-- Add an example `config.example.json` with redacted secrets and default values.
-- Add a short Quickstart section with commands to run each component locally.
-
-```
-
-```
